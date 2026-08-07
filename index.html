@@ -1,0 +1,836 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Подбор отелей по совокупному рейтингу — MVP</title>
+<style>
+  :root{
+    --bg:#f4f7fb;
+    --surface:#ffffff;
+    --border:#e1e7ef;
+    --text:#1a2433;
+    --text-muted:#5b6b7f;
+    --primary:#0f6fde;
+    --primary-dark:#0b56ad;
+    --accent:#ff7a1a;
+    --success:#1a9e6a;
+    --radius:14px;
+    --shadow:0 4px 16px rgba(20,40,80,.08);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+  }
+  header.site{
+    background:linear-gradient(120deg,#0f6fde,#0b3f82);
+    color:#fff;
+    padding:22px 20px;
+  }
+  header.site h1{
+    margin:0 0 4px;
+    font-size:1.5rem;
+  }
+  header.site p{
+    margin:0;
+    color:#cfe1fb;
+    font-size:.92rem;
+  }
+  main{
+    max-width:1200px;
+    margin:0 auto;
+    padding:20px;
+    display:grid;
+    grid-template-columns:340px 1fr;
+    gap:20px;
+    align-items:start;
+  }
+  @media (max-width:900px){
+    main{grid-template-columns:1fr;}
+  }
+  .panel{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:18px;
+  }
+  .filters{position:sticky; top:16px;}
+  @media (max-width:900px){ .filters{position:static;} }
+  .filters h2{margin:0 0 14px; font-size:1.05rem;}
+  .field{margin-bottom:16px;}
+  .field label.field-label{
+    display:block;
+    font-size:.85rem;
+    font-weight:600;
+    margin-bottom:6px;
+    color:var(--text);
+  }
+  .field .hint{font-size:.75rem; color:var(--text-muted); margin-top:4px;}
+  .field.error .field-label{color:#d0342c;}
+  .field.error .error-msg{display:block;}
+  .error-msg{display:none; color:#d0342c; font-size:.75rem; margin-top:4px;}
+
+  select, input[type="date"], input[type="number"], input[type="text"]{
+    width:100%;
+    padding:9px 10px;
+    border:1px solid var(--border);
+    border-radius:9px;
+    font-size:.9rem;
+    background:#fff;
+    color:var(--text);
+    font-family:inherit;
+  }
+  select:focus, input:focus{outline:2px solid var(--primary); outline-offset:1px;}
+
+  /* multiselect dropdown */
+  .multiselect{position:relative;}
+  .multiselect-btn{
+    width:100%;
+    text-align:left;
+    padding:9px 10px;
+    border:1px solid var(--border);
+    border-radius:9px;
+    background:#fff;
+    font-size:.9rem;
+    cursor:pointer;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    color:var(--text);
+  }
+  .multiselect.error .multiselect-btn{border-color:#d0342c;}
+  .multiselect-panel{
+    display:none;
+    position:absolute;
+    z-index:20;
+    top:calc(100% + 4px);
+    left:0;
+    right:0;
+    background:#fff;
+    border:1px solid var(--border);
+    border-radius:9px;
+    box-shadow:var(--shadow);
+    max-height:240px;
+    overflow-y:auto;
+    padding:8px;
+  }
+  .multiselect-panel.open{display:block;}
+  .multiselect-panel label{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:6px 4px;
+    font-size:.88rem;
+    cursor:pointer;
+    border-radius:6px;
+  }
+  .multiselect-panel label:hover{background:#f0f4fa;}
+  .chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;}
+  .chip{
+    background:#e8f1fd;
+    color:var(--primary-dark);
+    border-radius:999px;
+    padding:3px 10px;
+    font-size:.78rem;
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .chip button{
+    border:none;
+    background:none;
+    cursor:pointer;
+    color:var(--primary-dark);
+    font-size:.85rem;
+    line-height:1;
+    padding:0;
+  }
+
+  .row2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .checkbox-row{display:flex; align-items:center; gap:8px; font-size:.85rem; color:var(--text-muted);}
+  .checkbox-row input{width:auto;}
+
+  .stepper{display:flex; align-items:center; gap:10px;}
+  .stepper button{
+    width:32px; height:32px;
+    border-radius:8px;
+    border:1px solid var(--border);
+    background:#fff;
+    font-size:1.1rem;
+    cursor:pointer;
+    color:var(--primary);
+  }
+  .stepper button:hover{background:#f0f4fa;}
+  .stepper .val{min-width:22px; text-align:center; font-weight:600;}
+
+  .child-ages{display:flex; flex-direction:column; gap:6px; margin-top:8px;}
+  .child-ages .child-age-row{display:flex; align-items:center; gap:8px; font-size:.82rem; color:var(--text-muted);}
+  .child-ages input{width:70px;}
+
+  .stars-check{display:flex; flex-wrap:wrap; gap:10px;}
+  .stars-check label{
+    display:flex; align-items:center; gap:5px;
+    font-size:.85rem;
+    border:1px solid var(--border);
+    padding:5px 9px;
+    border-radius:8px;
+    cursor:pointer;
+  }
+  .stars-check input{width:auto;}
+  .stars-check label:has(input:checked){border-color:var(--primary); background:#eaf3fd; color:var(--primary-dark);}
+
+  .budget-row{display:flex; align-items:center; gap:8px;}
+  .budget-row span{color:var(--text-muted); font-size:.85rem;}
+
+  .btn-primary{
+    width:100%;
+    padding:12px;
+    border:none;
+    border-radius:10px;
+    background:var(--primary);
+    color:#fff;
+    font-size:1rem;
+    font-weight:700;
+    cursor:pointer;
+    margin-top:6px;
+  }
+  .btn-primary:hover{background:var(--primary-dark);}
+  .btn-reset{
+    width:100%;
+    padding:9px;
+    border:1px solid var(--border);
+    border-radius:10px;
+    background:#fff;
+    color:var(--text-muted);
+    font-size:.85rem;
+    cursor:pointer;
+    margin-top:8px;
+  }
+  .btn-reset:hover{background:#f0f4fa;}
+
+  .results-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    margin-bottom:14px;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+  .results-header h2{margin:0; font-size:1.15rem;}
+  .results-header .sub{font-size:.8rem; color:var(--text-muted);}
+
+  .grid-cards{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
+    gap:16px;
+  }
+  .card{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    overflow:hidden;
+    display:flex;
+    flex-direction:column;
+  }
+  .card-photo{
+    height:140px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color:#fff;
+    font-size:.78rem;
+    font-weight:600;
+    letter-spacing:.02em;
+    text-transform:uppercase;
+  }
+  .card-body{padding:14px; display:flex; flex-direction:column; gap:6px; flex:1;}
+  .card-title{font-size:1rem; font-weight:700; margin:0;}
+  .card-loc{font-size:.82rem; color:var(--text-muted); margin:0;}
+  .card-stars{color:#f5a623; font-size:.85rem;}
+  .card-tags{display:flex; flex-wrap:wrap; gap:6px; font-size:.75rem; color:var(--text-muted); margin:2px 0;}
+  .tag{background:#f0f4fa; padding:2px 8px; border-radius:999px;}
+  .card-price{font-size:.85rem; color:var(--text); margin-top:2px;}
+  .card-price b{color:var(--text);}
+  .rating-block{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-top:6px;
+    padding-top:8px;
+    border-top:1px dashed var(--border);
+  }
+  .rating-score{
+    font-size:1.6rem;
+    font-weight:800;
+    color:var(--success);
+    line-height:1;
+  }
+  .rating-score small{font-size:.8rem; font-weight:600; color:var(--text-muted);}
+  .rating-breakdown{font-size:.72rem; color:var(--text-muted); line-height:1.4;}
+  .btn-book{
+    margin-top:10px;
+    display:block;
+    text-align:center;
+    text-decoration:none;
+    background:var(--accent);
+    color:#fff;
+    font-weight:700;
+    padding:10px;
+    border-radius:9px;
+    font-size:.88rem;
+  }
+  .btn-book:hover{background:#e56a10;}
+
+  .empty-state{
+    text-align:center;
+    padding:60px 20px;
+    color:var(--text-muted);
+  }
+  .empty-state h3{color:var(--text); margin-bottom:6px;}
+  .empty-state .icon{font-size:2.4rem; margin-bottom:10px;}
+
+  .placeholder-state{
+    text-align:center;
+    padding:60px 20px;
+    color:var(--text-muted);
+  }
+
+  footer.site{
+    text-align:center;
+    padding:20px;
+    color:var(--text-muted);
+    font-size:.78rem;
+  }
+</style>
+</head>
+<body>
+
+<header class="site">
+  <h1>Подбор отелей по совокупному рейтингу</h1>
+  <p>MVP-прототип · рейтинг считается по данным Booking, TripAdvisor и TopHotels (моковые данные) · бронирование через Kaspi Travel</p>
+</header>
+
+<main>
+  <!-- ФИЛЬТРЫ -->
+  <section class="panel filters">
+    <h2>Фильтры поиска</h2>
+    <form id="filters-form">
+
+      <div class="field" id="field-country">
+        <label class="field-label">Страна направления *</label>
+        <div class="multiselect" id="country-multiselect">
+          <button type="button" class="multiselect-btn" id="country-btn">
+            <span id="country-btn-label">Выберите страну (можно несколько)</span>
+            <span>▾</span>
+          </button>
+          <div class="multiselect-panel" id="country-panel"></div>
+        </div>
+        <div class="chips" id="country-chips"></div>
+        <div class="error-msg">Выберите хотя бы одну страну</div>
+      </div>
+
+      <div class="field" id="field-city">
+        <label class="field-label">Город / курорт</label>
+        <select id="city-select">
+          <option value="">Любой город (сначала выберите страну)</option>
+        </select>
+      </div>
+
+      <div class="field" id="field-dates">
+        <label class="field-label">Даты поездки *</label>
+        <div class="row2">
+          <input type="date" id="date-checkin">
+          <input type="date" id="date-checkout">
+        </div>
+        <div class="checkbox-row" style="margin-top:8px;">
+          <input type="checkbox" id="flex-dates">
+          <label for="flex-dates">Плавающие даты (±3 дня)</label>
+        </div>
+        <div class="error-msg">Укажите даты заезда и выезда</div>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Взрослые *</label>
+        <div class="stepper">
+          <button type="button" data-step="adults" data-dir="-1">−</button>
+          <span class="val" id="adults-val">2</span>
+          <button type="button" data-step="adults" data-dir="1">+</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Дети</label>
+        <div class="stepper">
+          <button type="button" data-step="children" data-dir="-1">−</button>
+          <span class="val" id="children-val">0</span>
+          <button type="button" data-step="children" data-dir="1">+</button>
+        </div>
+        <div class="child-ages" id="child-ages"></div>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Звёздность отеля</label>
+        <div class="stars-check" id="stars-check">
+          <label><input type="checkbox" value="5">5★</label>
+          <label><input type="checkbox" value="4">4★</label>
+          <label><input type="checkbox" value="3">3★</label>
+          <label><input type="checkbox" value="2">2★</label>
+          <label><input type="checkbox" value="1">1★</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Расстояние до моря</label>
+        <select id="sea-distance">
+          <option value="">Не важно</option>
+          <option value="100">до 100 м</option>
+          <option value="300">до 300 м</option>
+          <option value="500">до 500 м</option>
+          <option value="1000">до 1 км</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Бюджет на поездку, ₸</label>
+        <div class="budget-row">
+          <input type="number" id="budget-min" placeholder="От" min="0" step="10000">
+          <span>—</span>
+          <input type="number" id="budget-max" placeholder="До" min="0" step="10000">
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Тип питания</label>
+        <select id="meal-select">
+          <option value="">Любой</option>
+          <option value="none">Без питания</option>
+          <option value="breakfast">Завтрак</option>
+          <option value="half">Полупансион</option>
+          <option value="full">Полный пансион</option>
+          <option value="ai">Всё включено</option>
+          <option value="uai">Ультра всё включено</option>
+        </select>
+      </div>
+
+      <button type="submit" class="btn-primary">Найти отели</button>
+      <button type="button" class="btn-reset" id="reset-btn">Сбросить фильтры</button>
+    </form>
+  </section>
+
+  <!-- РЕЗУЛЬТАТЫ -->
+  <section class="results">
+    <div class="panel" id="results-panel">
+      <div class="placeholder-state" id="placeholder-state">
+        <div class="icon">🏨</div>
+        <h3>Задайте параметры поездки</h3>
+        <p>Выберите страну и даты, затем нажмите «Найти отели» — мы покажем топ‑20 по совокупному рейтингу.</p>
+      </div>
+
+      <div id="results-wrap" style="display:none;">
+        <div class="results-header">
+          <h2 id="results-count">Найдено 0 отелей</h2>
+          <div class="sub">Сортировка: по убыванию совокупного рейтинга</div>
+        </div>
+        <div class="grid-cards" id="cards-container"></div>
+      </div>
+
+      <div class="empty-state" id="empty-state" style="display:none;">
+        <div class="icon">🔍</div>
+        <h3>Ничего не найдено</h3>
+        <p>Попробуйте ослабить фильтры: расширьте бюджет, уберите ограничение по звёздности или выберите другую страну.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site">
+  MVP-прототип по PRD «Сервис подбора отелей по совокупному рейтингу» · данные отелей — тестовые (моковые)
+</footer>
+
+<script>
+/* ==========================================================
+   МОКОВЫЕ ДАННЫЕ ОТЕЛЕЙ
+   bk = Booking [рейтинг 0-10, кол-во отзывов]
+   ta = TripAdvisor [рейтинг 0-5, кол-во отзывов]
+   th = TopHotels [рейтинг 0-10, кол-во отзывов]
+   ========================================================== */
+const COUNTRIES = ["Турция","Египет","ОАЭ","Таиланд","Мальдивы","Грузия","Казахстан","Вьетнам","Шри-Ланка","Кипр"];
+
+const CITIES_BY_COUNTRY = {
+  "Турция": ["Анталья","Кемер","Аланья","Бодрум"],
+  "Египет": ["Хургада","Шарм-эль-Шейх"],
+  "ОАЭ": ["Дубай","Шарджа"],
+  "Таиланд": ["Пхукет","Паттайя"],
+  "Мальдивы": ["Мале"],
+  "Грузия": ["Батуми","Тбилиси"],
+  "Казахстан": ["Боровое","Алаколь"],
+  "Вьетнам": ["Нячанг"],
+  "Шри-Ланка": ["Коломбо","Негомбо"],
+  "Кипр": ["Айя-Напа"]
+};
+
+const MEAL_LABELS = {
+  none:"Без питания", breakfast:"Завтрак", half:"Полупансион",
+  full:"Полный пансион", ai:"Всё включено", uai:"Ультра всё включено"
+};
+
+const GRADIENTS = [
+  "linear-gradient(135deg,#0f6fde,#22c1c3)","linear-gradient(135deg,#ff7a1a,#ffb347)",
+  "linear-gradient(135deg,#7b2ff7,#f107a3)","linear-gradient(135deg,#11998e,#38ef7d)",
+  "linear-gradient(135deg,#f83600,#f9d423)","linear-gradient(135deg,#396afc,#2948ff)",
+  "linear-gradient(135deg,#00c6ff,#0072ff)","linear-gradient(135deg,#ee0979,#ff6a00)"
+];
+
+const RAW_HOTELS = [
+  ["Rixos Premium Belek","Турция","Анталья",5,"uai",50,850000,[9.3,12500],[4.6,8300],[9.1,3400]],
+  ["Delphin Imperial","Турция","Анталья",5,"ai",30,780000,[9.0,9800],[4.5,6100],[8.9,2900]],
+  ["Barut Hotels Lara","Турция","Анталья",5,"ai",100,690000,[8.9,7600],[4.4,5200],[8.7,2100]],
+  ["Kemer Botanik Resort","Турция","Кемер",4,"ai",150,480000,[8.5,4200],[4.2,2600],[8.3,1100]],
+  ["Alanya Sun Palace","Турция","Аланья",4,"half",300,390000,[8.1,2900],[4.0,1500],[7.9,650]],
+  ["Bodrum Bay Resort","Турция","Бодрум",3,"breakfast",500,260000,[7.8,1600],[3.9,900],[7.6,400]],
+  ["Alanya Granada Luxury","Турция","Аланья",5,"uai",60,790000,[9.1,6200],[4.5,3900],[8.9,1700]],
+  ["Kemer Aria Claros","Турция","Кемер",4,"ai",200,460000,[8.3,2900],[4.0,1400],[8.0,600]],
+  ["Antalya Budget Inn","Турция","Анталья",2,"none",1500,140000,[7.0,600],[3.4,250],[6.9,180]],
+
+  ["Steigenberger Aldau Beach","Египет","Хургада",5,"ai",20,720000,[9.1,8700],[4.5,5400],[9.0,2600]],
+  ["Jaz Aquamarine","Египет","Хургада",5,"uai",40,810000,[9.2,9600],[4.6,6700],[9.2,3100]],
+  ["Sunrise Select Garden Beach","Египет","Хургада",4,"ai",80,540000,[8.6,5100],[4.3,2800],[8.4,1300]],
+  ["Sharm Grand Plaza","Египет","Шарм-эль-Шейх",4,"ai",150,500000,[8.4,4300],[4.1,2100],[8.2,980]],
+  ["Coral Beach Rotana","Египет","Шарм-эль-Шейх",3,"half",400,320000,[7.9,2200],[3.8,1100],[7.7,520]],
+  ["Reef Oasis Blue Bay","Египет","Шарм-эль-Шейх",5,"ai",40,650000,[9.0,4900],[4.4,2700],[8.8,1100]],
+  ["Hurghada Economy Stay","Египет","Хургада",2,"breakfast",1200,160000,[7.1,500],[3.5,220],[7.0,150]],
+
+  ["Atlantis The Palm","ОАЭ","Дубай",5,"breakfast",10,1450000,[9.4,15200],[4.7,10400],[9.3,4200]],
+  ["JA Beach Hotel","ОАЭ","Дубай",5,"half",15,980000,[9.0,7800],[4.4,4600],[8.9,1900]],
+  ["Ramada Beach Ajman","ОАЭ","Шарджа",4,"breakfast",60,560000,[8.3,3400],[4.0,1700],[8.0,750]],
+  ["Citymax Al Barsha","ОАЭ","Дубай",3,"none",5000,310000,[8.0,2800],[3.9,1300],[7.8,600]],
+  ["Dubai City Hostel","ОАЭ","Дубай",1,"none",8000,95000,[6.8,300],[3.2,120],[6.7,90]],
+
+  ["Katathani Phuket Beach Resort","Таиланд","Пхукет",5,"breakfast",5,920000,[9.2,6300],[4.6,4800],[9.1,2200]],
+  ["Novotel Phuket Vintage Park","Таиланд","Пхукет",4,"half",800,480000,[8.4,3100],[4.1,1600],[8.1,700]],
+  ["Patong Bay Hill Resort","Таиланд","Пхукет",3,"breakfast",400,310000,[7.9,1900],[3.9,1000],[7.7,480]],
+  ["Centara Grand Mirage","Таиланд","Паттайя",5,"ai",20,760000,[9.0,5600],[4.4,3200],[8.8,1500]],
+  ["Hard Rock Pattaya","Таиланд","Паттайя",4,"breakfast",100,430000,[8.3,3300],[4.1,1800],[8.0,850]],
+
+  ["Sun Siyam Olhuveli","Мальдивы","Мале",5,"ai",5,1650000,[9.5,4200],[4.8,3100],[9.4,1400]],
+  ["Kuredu Island Resort","Мальдивы","Мале",4,"half",5,1100000,[8.9,2900],[4.3,1900],[8.6,900]],
+
+  ["Sheraton Batumi","Грузия","Батуми",5,"breakfast",50,520000,[9.0,3400],[4.4,2100],[8.9,950]],
+  ["Divan Batumi","Грузия","Батуми",4,"breakfast",100,380000,[8.4,2100],[4.1,1200],[8.1,540]],
+  ["Tbilisi Marriott","Грузия","Тбилиси",5,"breakfast",999999,410000,[9.1,4600],[4.5,2800],[9.0,1200]],
+
+  ["Rixos Borovoe","Казахстан","Боровое",5,"ai",100,620000,[8.8,2200],[4.3,1100],[8.9,1600]],
+  ["Kokshetau Resort","Казахстан","Боровое",3,"breakfast",300,210000,[7.6,900],[3.7,400],[7.8,650]],
+  ["Alakol Resort Karakol","Казахстан","Алаколь",3,"half",50,240000,[7.7,700],[3.8,350],[7.9,500]],
+
+  ["Vinpearl Resort Nha Trang","Вьетнам","Нячанг",5,"ai",10,680000,[9.1,5100],[4.5,3400],[9.0,1500]],
+  ["Novotel Nha Trang","Вьетнам","Нячанг",4,"breakfast",60,400000,[8.5,2600],[4.2,1400],[8.3,650]],
+
+  ["Cinnamon Grand Colombo","Шри-Ланка","Коломбо",5,"breakfast",200,560000,[8.9,3800],[4.4,2200],[8.7,900]],
+  ["Jetwing Beach Negombo","Шри-Ланка","Негомбо",4,"half",30,420000,[8.5,2400],[4.2,1300],[8.2,600]],
+
+  ["Nissi Beach Resort","Кипр","Айя-Напа",5,"ai",20,710000,[9.0,4200],[4.5,2900],[8.9,1200]],
+  ["Grecian Bay Hotel","Кипр","Айя-Напа",4,"half",50,480000,[8.4,2100],[4.1,1200],[8.1,540]]
+];
+
+const HOTELS = RAW_HOTELS.map((h, idx) => {
+  const [name, country, city, stars, meal, sea, price, bk, ta, th] = h;
+  const taNorm = ta[0] * 2; // 5-балльная -> 10-балльная
+  const totalReviews = bk[1] + ta[1] + th[1];
+  const rating = (bk[0]*bk[1] + taNorm*ta[1] + th[0]*th[1]) / totalReviews;
+  return {
+    id: idx + 1, name, country, city, stars, meal, sea, price,
+    bk, ta, th, rating: Math.round(rating * 10) / 10,
+    gradient: GRADIENTS[idx % GRADIENTS.length]
+  };
+});
+
+/* ==========================================================
+   СОСТОЯНИЕ ФИЛЬТРОВ
+   ========================================================== */
+const state = {
+  countries: [],
+  city: "",
+  checkin: "",
+  checkout: "",
+  flexDates: false,
+  adults: 2,
+  children: 0,
+  childAges: [],
+  stars: [],
+  seaDistance: "",
+  budgetMin: null,
+  budgetMax: null,
+  meal: ""
+};
+
+/* ---------- Мультиселект «Страна» ---------- */
+const countryPanel = document.getElementById("country-panel");
+const countryBtn = document.getElementById("country-btn");
+const countryBtnLabel = document.getElementById("country-btn-label");
+const countryChips = document.getElementById("country-chips");
+const citySelect = document.getElementById("city-select");
+
+COUNTRIES.forEach(c => {
+  const label = document.createElement("label");
+  label.innerHTML = `<input type="checkbox" value="${c}"> ${c}`;
+  label.querySelector("input").addEventListener("change", (e) => {
+    if (e.target.checked) state.countries.push(c);
+    else state.countries = state.countries.filter(x => x !== c);
+    renderCountryUI();
+    rebuildCityOptions();
+    clearFieldError("field-country");
+  });
+  countryPanel.appendChild(label);
+});
+
+countryBtn.addEventListener("click", () => {
+  countryPanel.classList.toggle("open");
+});
+document.addEventListener("click", (e) => {
+  if (!document.getElementById("country-multiselect").contains(e.target)) {
+    countryPanel.classList.remove("open");
+  }
+});
+
+function renderCountryUI(){
+  countryBtnLabel.textContent = state.countries.length
+    ? `Выбрано стран: ${state.countries.length}`
+    : "Выберите страну (можно несколько)";
+  countryChips.innerHTML = "";
+  state.countries.forEach(c => {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.innerHTML = `${c} <button type="button" aria-label="Убрать">×</button>`;
+    chip.querySelector("button").addEventListener("click", () => {
+      state.countries = state.countries.filter(x => x !== c);
+      countryPanel.querySelectorAll("input").forEach(inp => {
+        if (inp.value === c) inp.checked = false;
+      });
+      renderCountryUI();
+      rebuildCityOptions();
+    });
+    countryChips.appendChild(chip);
+  });
+}
+
+function rebuildCityOptions(){
+  citySelect.innerHTML = "";
+  if (!state.countries.length) {
+    citySelect.innerHTML = `<option value="">Любой город (сначала выберите страну)</option>`;
+    state.city = "";
+    return;
+  }
+  citySelect.innerHTML = `<option value="">Любой город</option>`;
+  state.countries.forEach(c => {
+    (CITIES_BY_COUNTRY[c] || []).forEach(city => {
+      const opt = document.createElement("option");
+      opt.value = city;
+      opt.textContent = `${city} (${c})`;
+      citySelect.appendChild(opt);
+    });
+  });
+}
+citySelect.addEventListener("change", e => state.city = e.target.value);
+
+/* ---------- Даты ---------- */
+document.getElementById("date-checkin").addEventListener("change", e => {
+  state.checkin = e.target.value; clearFieldError("field-dates");
+});
+document.getElementById("date-checkout").addEventListener("change", e => {
+  state.checkout = e.target.value; clearFieldError("field-dates");
+});
+document.getElementById("flex-dates").addEventListener("change", e => {
+  state.flexDates = e.target.checked;
+});
+
+/* ---------- Степперы ---------- */
+document.querySelectorAll("[data-step]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const key = btn.dataset.step;
+    const dir = parseInt(btn.dataset.dir, 10);
+    if (key === "adults") {
+      state.adults = Math.max(1, state.adults + dir);
+      document.getElementById("adults-val").textContent = state.adults;
+    } else {
+      state.children = Math.max(0, state.children + dir);
+      document.getElementById("children-val").textContent = state.children;
+      renderChildAges();
+    }
+  });
+});
+
+function renderChildAges(){
+  const wrap = document.getElementById("child-ages");
+  wrap.innerHTML = "";
+  state.childAges = state.childAges.slice(0, state.children);
+  for (let i = 0; i < state.children; i++) {
+    const row = document.createElement("div");
+    row.className = "child-age-row";
+    const val = state.childAges[i] ?? "";
+    row.innerHTML = `<span>Возраст ребёнка ${i+1}:</span> <input type="number" min="0" max="17" value="${val}">`;
+    row.querySelector("input").addEventListener("input", e => {
+      state.childAges[i] = e.target.value;
+    });
+    wrap.appendChild(row);
+  }
+}
+
+/* ---------- Звёздность ---------- */
+document.querySelectorAll("#stars-check input").forEach(inp => {
+  inp.addEventListener("change", () => {
+    state.stars = [...document.querySelectorAll("#stars-check input:checked")].map(i => parseInt(i.value, 10));
+  });
+});
+
+/* ---------- Прочие поля ---------- */
+document.getElementById("sea-distance").addEventListener("change", e => state.seaDistance = e.target.value);
+document.getElementById("budget-min").addEventListener("input", e => state.budgetMin = e.target.value ? parseInt(e.target.value,10) : null);
+document.getElementById("budget-max").addEventListener("input", e => state.budgetMax = e.target.value ? parseInt(e.target.value,10) : null);
+document.getElementById("meal-select").addEventListener("change", e => state.meal = e.target.value);
+
+/* ---------- Валидация ---------- */
+function setFieldError(id){ document.getElementById(id).classList.add("error"); }
+function clearFieldError(id){ document.getElementById(id).classList.remove("error"); }
+
+function validate(){
+  let ok = true;
+  if (!state.countries.length) {
+    setFieldError("field-country");
+    document.getElementById("country-multiselect").classList.add("error");
+    ok = false;
+  } else {
+    document.getElementById("country-multiselect").classList.remove("error");
+  }
+  if (!state.checkin || !state.checkout) {
+    setFieldError("field-dates");
+    ok = false;
+  } else {
+    clearFieldError("field-dates");
+  }
+  return ok;
+}
+
+/* ---------- Поиск / фильтрация ---------- */
+document.getElementById("filters-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (!validate()) return;
+
+  let filtered = HOTELS.filter(h => state.countries.includes(h.country));
+
+  if (state.city) filtered = filtered.filter(h => h.city === state.city);
+  if (state.stars.length) filtered = filtered.filter(h => state.stars.includes(h.stars));
+  if (state.seaDistance) filtered = filtered.filter(h => h.sea <= parseInt(state.seaDistance, 10));
+  if (state.budgetMin != null) filtered = filtered.filter(h => h.price >= state.budgetMin);
+  if (state.budgetMax != null) filtered = filtered.filter(h => h.price <= state.budgetMax);
+  if (state.meal) filtered = filtered.filter(h => h.meal === state.meal);
+
+  filtered.sort((a, b) => b.rating - a.rating);
+  const top20 = filtered.slice(0, 20);
+
+  renderResults(top20);
+});
+
+document.getElementById("reset-btn").addEventListener("click", () => {
+  state.countries = []; state.city = ""; state.checkin = ""; state.checkout = "";
+  state.flexDates = false; state.adults = 2; state.children = 0; state.childAges = [];
+  state.stars = []; state.seaDistance = ""; state.budgetMin = null; state.budgetMax = null; state.meal = "";
+
+  document.getElementById("filters-form").reset();
+  countryPanel.querySelectorAll("input").forEach(i => i.checked = false);
+  renderCountryUI();
+  rebuildCityOptions();
+  document.getElementById("adults-val").textContent = "2";
+  document.getElementById("children-val").textContent = "0";
+  renderChildAges();
+  clearFieldError("field-country");
+  clearFieldError("field-dates");
+  document.getElementById("country-multiselect").classList.remove("error");
+
+  document.getElementById("placeholder-state").style.display = "block";
+  document.getElementById("results-wrap").style.display = "none";
+  document.getElementById("empty-state").style.display = "none";
+});
+
+/* ---------- Рендер карточек ---------- */
+function formatPrice(p){ return p.toLocaleString("ru-RU") + " ₸"; }
+
+function ratingBreakdown(h){
+  return `Booking ${h.bk[0].toFixed(1)} (${h.bk[1].toLocaleString("ru-RU")}) · `
+       + `TripAdvisor ${h.ta[0].toFixed(1)} (${h.ta[1].toLocaleString("ru-RU")}) · `
+       + `TopHotels ${h.th[0].toFixed(1)} (${h.th[1].toLocaleString("ru-RU")})`;
+}
+
+function buildKaspiUrl(h){
+  const params = new URLSearchParams();
+  params.set("city", h.city);
+  params.set("country", h.country);
+  if (state.checkin) params.set("checkin", state.checkin);
+  if (state.checkout) params.set("checkout", state.checkout);
+  params.set("adults", state.adults);
+  if (state.children) params.set("children", state.children);
+  params.set("hotel", h.name);
+  // Примечание: точная структура deep-link Kaspi Travel уточняется на этапе интеграции (см. PRD п.4.5)
+  return `https://travel.kaspi.kz/search?${params.toString()}`;
+}
+
+function renderResults(list){
+  document.getElementById("placeholder-state").style.display = "none";
+
+  if (!list.length) {
+    document.getElementById("results-wrap").style.display = "none";
+    document.getElementById("empty-state").style.display = "block";
+    return;
+  }
+
+  document.getElementById("empty-state").style.display = "none";
+  document.getElementById("results-wrap").style.display = "block";
+  document.getElementById("results-count").textContent = `Найдено ${list.length} отел${plural(list.length)}`;
+
+  const container = document.getElementById("cards-container");
+  container.innerHTML = "";
+
+  list.forEach(h => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `
+      <div class="card-photo" style="background:${h.gradient}">Фото отеля</div>
+      <div class="card-body">
+        <p class="card-title">${h.name}</p>
+        <p class="card-loc">${h.city}, ${h.country}</p>
+        <div class="card-stars">${"★".repeat(h.stars)}${"☆".repeat(5 - h.stars)}</div>
+        <div class="card-tags">
+          <span class="tag">${MEAL_LABELS[h.meal]}</span>
+          <span class="tag">${h.sea >= 999999 ? "город" : "до моря " + h.sea + " м"}</span>
+        </div>
+        <div class="card-price">Цена за поездку: <b>${formatPrice(h.price)}</b></div>
+        <div class="rating-block">
+          <div class="rating-score">${h.rating.toFixed(1)}<small> / 10</small></div>
+          <div class="rating-breakdown">${ratingBreakdown(h)}</div>
+        </div>
+        <a class="btn-book" target="_blank" rel="noopener" href="${buildKaspiUrl(h)}">Забронировать на Kaspi Travel</a>
+      </div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+function plural(n){
+  const mod10 = n % 10, mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return "ь";
+  if ([2,3,4].includes(mod10) && ![12,13,14].includes(mod100)) return "я";
+  return "ей";
+}
+
+/* ---------- Инициализация ---------- */
+renderCountryUI();
+rebuildCityOptions();
+renderChildAges();
+</script>
+</body>
+</html>
